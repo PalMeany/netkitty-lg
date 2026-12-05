@@ -72,17 +72,20 @@ curl -fsSL https://raw.githubusercontent.com/PalMeany/hostwatch/main/install.sh 
   --non-interactive --hub https://lg.netkitty.dev --node-id aeza-fra --node-token nk_... [--tg-token ... --tg-chat ...]
 ```
 
+То же самое без curl — веб-админка **`/admin`** (https://lg.netkitty.dev/admin, ссылок на неё с сайта нет, `noindex`): вход по `ADMIN_TOKEN` (хранится в localStorage браузера, «Выйти» стирает), список узлов со статусом, создание/правка/удаление, перевыпуск токена, команды установки с кнопками копирования (сразу после создания — с настоящим токеном), загрузка `tested.json` файлом/drag&drop/вставкой и удаление отчётов.
+
 Остальное админ-API (все с `Authorization: Bearer $ADMIN_TOKEN`):
 
 | Метод | Путь | Что делает |
 |---|---|---|
-| GET | `/api/admin/nodes` | список узлов |
+| GET | `/api/admin/nodes` | список узлов (как `/api/nodes` + `sort`, `created_at`, `manual_ipv4/6`) |
 | POST | `/api/admin/nodes` | создать (`id`: `[a-z0-9-]`, до 32) → токен + команды установки |
 | PATCH | `/api/admin/nodes/{id}` | изменить `name, provider, location, tariff, note, sort, ipv4, ipv6` (ручной override IP) |
 | DELETE | `/api/admin/nodes/{id}` | удалить узел с метриками и событиями |
 | POST | `/api/admin/nodes/{id}/token` | перевыпустить токен (старый сразу перестаёт работать, сессия агента рвётся) |
-| GET | `/api/admin/nodes/{id}/install` | команды установки с плейсхолдером `<TOKEN>` |
+| GET | `/api/admin/nodes/{id}/install` | команды установки с плейсхолдером `<TOKEN>` (`agent`, `hostwatch`, `tested`, `tested_full`, `tested_long`, `uninstall`) |
 | POST | `/api/admin/nodes/{id}/tested` | загрузить JSON-отчёт tested-cli вручную |
+| DELETE | `/api/admin/nodes/{id}/tested/{rid}` | удалить отчёт tested-cli |
 
 ## Результаты tested-cli
 

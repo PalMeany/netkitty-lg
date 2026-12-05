@@ -401,9 +401,16 @@ func (in *nodeInput) apply(n *store.Node) error {
 }
 
 type installInfo struct {
-	Agent     string `json:"agent"`
-	Hostwatch string `json:"hostwatch"`
+	Agent      string `json:"agent"`
+	Hostwatch  string `json:"hostwatch"`
+	Tested     string `json:"tested"`      // quick tested-cli run, picked up by lg-agent
+	TestedFull string `json:"tested_full"` // --full
+	TestedLong string `json:"tested_long"` // --long, 2 h
+	Uninstall  string `json:"uninstall"`   // remove lg-agent
 }
+
+// testedPath is where lg-agent watches for tested-cli reports by default.
+const testedPath = "/var/lib/lg-agent/tested.json"
 
 func (s *Server) install(id, token string) installInfo {
 	hub := s.cfg.PublicURL
@@ -411,7 +418,20 @@ func (s *Server) install(id, token string) installInfo {
 		Agent: fmt.Sprintf("curl -fsSL %s/install-agent.sh | sudo sh -s -- --hub %s --token %s", hub, hub, token),
 		Hostwatch: fmt.Sprintf("curl -fsSL %s | sudo sh -s -- --non-interactive --hub %s --node-id %s --node-token %s",
 			s.cfg.HostwatchInstallURL, hub, id, token),
+		Tested:     "curl -sL tested.netkitty.dev | sudo sh -s -- --json " + testedPath,
+		TestedFull: "curl -sL full.tested.netkitty.dev | sudo sh -s -- --json " + testedPath,
+		TestedLong: "curl -sL long.tested.netkitty.dev | sudo sh -s -- --duration 2h --json " + testedPath,
+		Uninstall:  fmt.Sprintf("curl -fsSL %s/install-agent.sh | sudo sh -s -- --uninstall", hub),
 	}
+}
+
+// adminNode is the public view plus the fields only the edit form needs.
+type adminNode struct {
+	publicNode
+	Sort       int    `json:"sort"`
+	CreatedAt  int64  `json:"created_at"`
+	ManualIPv4 string `json:"manual_ipv4,omitempty"` // admin override; ipv4/ipv6 above may come from the agent
+	ManualIPv6 string `json:"manual_ipv6,omitempty"`
 }
 
 func (s *Server) handleAdminList(w http.ResponseWriter, r *http.Request) {
@@ -420,7 +440,12 @@ func (s *Server) handleAdminList(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "db error")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"nodes": s.publicViews(r.Context(), nodes)})
+	pub := s.publicViews(r.Context(), nodes)
+	out := make([]adminNode, len(nodes))
+	for i, n := range nodes {
+		out[i] = adminNode{publicNode: pub[i], Sort: n.Sort, CreatedAt: n.CreatedAt, ManualIPv4: n.IPv4, ManualIPv6: n.IPv6}
+	}
+	writeJSON(w, 200, map[string]any{"nodes": out, "now": time.Now().Unix()})
 }
 
 func (s *Server) handleAdminCreate(w http.ResponseWriter, r *http.Request) {

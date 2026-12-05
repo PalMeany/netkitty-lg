@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>admin — lg.netkitty.dev</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/admin.js" defer></script>
+</head>
+<body class="adm">
+<main>
+<header class="top adm-top">
+  <h1><span>lg</span><i>.</i>netkitty<i>.</i>dev <small class="adm-tag">admin</small></h1>
+  <div class="adm-who" id="who" hidden>
+    <span class="mono muted" id="who-info"></span>
+    <button type="button" class="btn-sm" id="logout">Выйти</button>
+  </div>
+</header>
+
+<!-- login -->
+<section id="login-view" class="adm-login" hidden aria-labelledby="h-login">
+  <h2 id="h-login">Вход</h2>
+  <form id="login-form" class="card adm-login-card" autocomplete="on">
+    <label for="login-token" class="adm-lbl">ADMIN_TOKEN</label>
+    <p class="adm-hint">Токен из <code>/etc/lg-hub.env</code>. Хранится только в localStorage этого браузера.</p>
+    <input type="text" name="username" value="lg-admin" autocomplete="username" hidden>
+    <div class="lg-row">
+      <input id="login-token" type="password" class="mono" autocomplete="current-password" spellcheck="false" autocapitalize="off" required placeholder="••••••••••••••••">
+      <button type="submit" class="btn-acc" id="login-btn">Войти</button>
+    </div>
+    <p class="adm-err" id="login-err" role="alert"></p>
+  </form>
+</section>
+
+<!-- dashboard -->
+<section id="app-view" hidden aria-labelledby="h-nodes">
+  <div class="adm-bar">
+    <h2 id="h-nodes">Серверы <span class="muted" id="nodes-count"></span></h2>
+    <div class="adm-bar-r">
+      <span class="mono muted adm-upd" id="upd"></span>
+      <button type="button" class="btn-sm" id="refresh" aria-label="Обновить список">обновить</button>
+      <button type="button" class="btn-acc" id="add">+ Добавить сервер</button>
+    </div>
+  </div>
+  <div class="adm-list" id="nodes"><p class="muted mono">загрузка…</p></div>
+</section>
+
+<footer>
+  <a href="/">← lg.netkitty.dev</a>
+  <a href="https://github.com/PalMeany/netkitty-lg">netkitty-lg</a>
+  <span>admin</span>
+</footer>
+</main>
+
+<!-- create / edit -->
+<dialog id="dlg-node" class="adm-dlg" aria-labelledby="dn-title">
+  <form id="node-form" method="dialog" novalidate>
+    <div class="adm-dh"><b id="dn-title">Новый сервер</b><button type="button" class="btn-sm" data-close aria-label="Закрыть">×</button></div>
+    <div class="adm-db adm-grid">
+      <div class="adm-f">
+        <label for="f-name">Имя <em>*</em></label>
+        <input id="f-name" name="name" maxlength="64" required placeholder="Aeza Frankfurt" autocomplete="off">
+        <small>Как сервер называется на сайте.</small>
+      </div>
+      <div class="adm-f">
+        <label for="f-id">ID / slug</label>
+        <input id="f-id" name="id" class="mono" maxlength="32" pattern="[a-z0-9][a-z0-9\-]{0,31}" placeholder="aeza-fra" autocomplete="off" spellcheck="false" autocapitalize="off">
+        <small id="f-id-hint">[a-z0-9-], до 32. Пусто — из имени.</small>
+      </div>
+      <div class="adm-f">
+        <label for="f-provider">Провайдер</label>
+        <input id="f-provider" name="provider" maxlength="64" placeholder="Aeza" autocomplete="off">
+      </div>
+      <div class="adm-f">
+        <label for="f-location">Локация</label>
+        <input id="f-location" name="location" maxlength="64" placeholder="Франкфурт, DE" autocomplete="off">
+        <small>Город и код страны через запятую.</small>
+      </div>
+      <div class="adm-f adm-wide">
+        <label for="f-tariff">Тариф / цена</label>
+        <input id="f-tariff" name="tariff" maxlength="128" placeholder="PROMO-1 · 2 vCPU · 4 ГБ · 40 ГБ NVMe · €4.94/мес" autocomplete="off">
+      </div>
+      <div class="adm-f">
+        <label for="f-ipv4">IPv4</label>
+        <input id="f-ipv4" name="ipv4" class="mono" maxlength="64" placeholder="203.0.113.5" autocomplete="off" spellcheck="false" inputmode="decimal">
+        <small>Необязательно — агент сообщит сам.</small>
+      </div>
+      <div class="adm-f">
+        <label for="f-ipv6">IPv6</label>
+        <input id="f-ipv6" name="ipv6" class="mono" maxlength="64" placeholder="2001:db8::5" autocomplete="off" spellcheck="false">
+        <small>Ручное значение важнее агентского.</small>
+      </div>
+      <div class="adm-f">
+        <label for="f-sort">Порядок</label>
+        <input id="f-sort" name="sort" type="number" class="mono" step="1" value="0">
+        <small>Меньше — выше в списке.</small>
+      </div>
+      <div class="adm-f adm-wide">
+        <label for="f-note">Заметка</label>
+        <textarea id="f-note" name="note" maxlength="500" rows="2" placeholder="Показывается в паспорте сервера на сайте"></textarea>
+      </div>
+    </div>
+    <p class="adm-err" id="node-err" role="alert"></p>
+    <div class="adm-df">
+      <button type="button" class="btn-sm adm-btn" data-close>Отмена</button>
+      <button type="submit" class="btn-acc" id="node-save">Создать</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- install one-liners -->
+<dialog id="dlg-install" class="adm-dlg adm-dlg-w" aria-labelledby="di-title">
+  <div class="adm-dh"><b id="di-title">Установка на сервер</b><button type="button" class="btn-sm" data-close aria-label="Закрыть">×</button></div>
+  <div class="adm-db">
+    <p class="adm-note" id="di-note"></p>
+    <div class="adm-f adm-tokf" id="di-tokf">
+      <label for="di-token">Токен узла</label>
+      <input id="di-token" class="mono" placeholder="nk_… — подставить в команды" autocomplete="off" spellcheck="false">
+    </div>
+    <div id="di-cmds" class="adm-cmds"></div>
+  </div>
+  <div class="adm-df">
+    <button type="button" class="btn-sm adm-btn" id="di-rotate">Новый токен</button>
+    <button type="button" class="btn-acc" data-close>Готово</button>
+  </div>
+</dialog>
+
+<!-- tested.json -->
+<dialog id="dlg-tested" class="adm-dlg adm-dlg-w" aria-labelledby="dt-title">
+  <form id="tested-form" method="dialog">
+    <div class="adm-dh"><b id="dt-title">tested.json</b><button type="button" class="btn-sm" data-close aria-label="Закрыть">×</button></div>
+    <div class="adm-db">
+      <label class="adm-drop" id="dt-drop">
+        <input type="file" id="dt-file" accept=".json,application/json" class="sr">
+        <b>Перетащите tested.json сюда</b>
+        <span class="muted">или нажмите, чтобы выбрать файл · до 4 МБ</span>
+        <span class="mono adm-file" id="dt-fname"></span>
+      </label>
+      <div class="adm-f">
+        <label for="dt-text">…или вставьте JSON</label>
+        <textarea id="dt-text" class="mono" rows="5" spellcheck="false" placeholder='{"tool":"tested","schema_version":…}'></textarea>
+      </div>
+      <p class="adm-err" id="dt-err" role="alert"></p>
+      <p class="adm-ok" id="dt-ok" role="status"></p>
+      <div class="adm-reps" id="dt-reps"></div>
+    </div>
+    <div class="adm-df">
+      <button type="button" class="btn-sm adm-btn" data-close>Закрыть</button>
+      <button type="submit" class="btn-acc" id="dt-send">Загрузить</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- confirm -->
+<dialog id="dlg-confirm" class="adm-dlg adm-dlg-s" aria-labelledby="dc-title">
+  <form id="confirm-form" method="dialog">
+    <div class="adm-dh"><b id="dc-title">Подтверждение</b></div>
+    <div class="adm-db">
+      <p id="dc-text" class="adm-ctext"></p>
+      <div class="adm-f" id="dc-typef" hidden>
+        <label for="dc-type">Введите <code id="dc-want"></code> для подтверждения</label>
+        <input id="dc-type" class="mono" autocomplete="off" spellcheck="false" autocapitalize="off">
+      </div>
+    </div>
+    <div class="adm-df">
+      <button type="button" class="btn-sm adm-btn" data-close>Отмена</button>
+      <button type="submit" class="btn-acc adm-danger" id="dc-ok">Да</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="adm-toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

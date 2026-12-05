@@ -133,3 +133,22 @@ func (s *Server) handleTestedRaw(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	w.Write(pretty.Bytes())
 }
+
+// handleAdminTestedDelete: DELETE /api/admin/nodes/{id}/tested/{rid}.
+func (s *Server) handleAdminTestedDelete(w http.ResponseWriter, r *http.Request) {
+	node, rid := r.PathValue("id"), r.PathValue("rid")
+	if !reReportID.MatchString(rid) {
+		writeErr(w, 400, "bad report id")
+		return
+	}
+	if err := s.st.DeleteTestReport(r.Context(), node, rid); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeErr(w, 404, "no such report")
+			return
+		}
+		writeErr(w, 500, "db error")
+		return
+	}
+	s.log.Info("tested report deleted", "node", node, "id", rid)
+	writeJSON(w, 200, map[string]any{"deleted": rid})
+}

@@ -123,6 +123,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/admin/nodes/{id}/token", s.admin(s.handleAdminToken))
 	mux.HandleFunc("GET /api/admin/nodes/{id}/install", s.admin(s.handleAdminInstall))
 	mux.HandleFunc("POST /api/admin/nodes/{id}/tested", s.admin(s.handleAdminTested))
+	mux.HandleFunc("DELETE /api/admin/nodes/{id}/tested/{rid}", s.admin(s.handleAdminTestedDelete))
+	// owner-only admin UI: the page itself is public (it holds no data), every
+	// action goes through /api/admin/* with the Bearer token.
+	mux.HandleFunc("GET /admin", s.handleAdminPage)
+	mux.HandleFunc("GET /admin/", s.handleAdminPage)
 	// downloads for install-agent.sh
 	mux.HandleFunc("GET /dl/{file}", s.handleDL)
 	// hostwatch lives in its own repo; the short URL just points there so the
@@ -131,8 +136,33 @@ func (s *Server) Handler() http.Handler {
 		http.Redirect(w, r, s.cfg.HostwatchInstallURL, http.StatusFound)
 	})
 	// static UI (index.html, app.js, style.css, install-agent.sh)
-	mux.Handle("GET /", http.FileServerFS(s.web))
+	static := http.FileServerFS(s.web)
+	mux.Handle("GET /", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/admin.html" || r.URL.Path == "/admin.js" {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		}
+		static.ServeHTTP(w, r)
+	}))
 	return s.secure(mux)
+}
+
+// handleAdminPage serves admin.html for /admin and /admin/ (never cached).
+func (s *Server) handleAdminPage(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/admin" && r.URL.Path != "/admin/" {
+		http.NotFound(w, r)
+		return
+	}
+	b, err := fs.ReadFile(s.web, "admin.html")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Robots-Tag", "noindex, nofollow")
+	w.Write(b)
 }
 
 // secure adds conservative headers to every response.

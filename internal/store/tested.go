@@ -159,3 +159,9 @@ func (s *Store) TestSummaries(ctx context.Context) (map[string]*TestSummary, err
 	}
 	return out, rows.Err()
 }
+
+// DeleteTestReport removes one report of a node.
+func (s *Store) DeleteTestReport(ctx context.Context, nodeID, reportID string) error {
+	r, err := s.db.ExecContext(ctx, `DELETE FROM test_reports WHERE node_id=? AND id=?`, nodeID, reportID)
+	return affected(r, err)
+}
