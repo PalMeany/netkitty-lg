@@ -1,0 +1,121 @@
+#!/bin/sh
+# lg-agent installer for lg.netkitty.dev (netkitty-lg).
+#   curl -fsSL https://lg.netkitty.dev/install-agent.sh | sudo sh -s -- --hub https://lg.netkitty.dev --token nk_xxx
+# Options: --hub URL  --token TOKEN  --no-deps (don't apt/dnf install mtr/traceroute)  --uninstall
+# Source: https://github.com/PalMeany/netkitty-lg
+set -eu
+
+HUB="https://lg.netkitty.dev"
+TOKEN=""
+DEPS=1
+UNINSTALL=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --hub) HUB="$2"; shift 2 ;;
+    --token) TOKEN="$2"; shift 2 ;;
+    --no-deps) DEPS=0; shift ;;
+    --uninstall) UNINSTALL=1; shift ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
+  esac
+done
+HUB="${HUB%/}"
+
+say() { printf '\033[1;33m==>\033[0m %s\n' "$*"; }
+die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || die "run as root (sudo)"
+command -v systemctl >/dev/null 2>&1 || die "systemd is required"
+
+if [ "$UNINSTALL" = 1 ]; then
+  systemctl disable --now lg-agent 2>/dev/null || true
+  rm -f /etc/systemd/system/lg-agent.service /usr/local/bin/lg-agent /etc/lg-agent.env
+  systemctl daemon-reload
+  say "lg-agent removed"
+  exit 0
+fi
+
+[ -n "$TOKEN" ] || die "--token is required (admin gets it when adding the node)"
+case "$TOKEN" in *[!A-Za-z0-9_]*) die "bad token format" ;; esac
+
+case "$(uname -m)" in
+  x86_64|amd64) ARCH=amd64 ;;
+  aarch64|arm64) ARCH=arm64 ;;
+  *) die "unsupported arch $(uname -m)" ;;
+esac
+
+if [ "$DEPS" = 1 ]; then
+  say "installing ping / mtr / traceroute (if missing)"
+  if command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq iputils-ping mtr-tiny traceroute >/dev/null 2>&1 || true
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y -q iputils mtr traceroute >/dev/null 2>&1 || true
+  elif command -v yum >/dev/null 2>&1; then
+    yum install -y -q iputils mtr traceroute >/dev/null 2>&1 || true
+  elif command -v apk >/dev/null 2>&1; then
+    apk add -q iputils mtr >/dev/null 2>&1 || true
+  fi
+fi
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+BIN="lg-agent-linux-$ARCH"
+say "downloading $HUB/dl/$BIN"
+curl -fsSL "$HUB/dl/$BIN" -o "$TMP/$BIN" || die "download failed"
+curl -fsSL "$HUB/dl/SHA256SUMS" -o "$TMP/SHA256SUMS" || die "checksum download failed"
+( cd "$TMP" && grep " $BIN\$" SHA256SUMS | sha256sum -c - >/dev/null ) || die "checksum mismatch"
+install -m 0755 "$TMP/$BIN" /usr/local/bin/lg-agent
+
+umask 077
+cat > /etc/lg-agent.env <<CFG
+LG_HUB=$HUB
+LG_TOKEN=$TOKEN
+CFG
+chmod 600 /etc/lg-agent.env
+
+cat > /etc/systemd/system/lg-agent.service <<'UNIT'
+[Unit]
+Description=netkitty lg-agent (Looking Glass + live metrics)
+Documentation=https://github.com/PalMeany/netkitty-lg
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/lg-agent.env
+ExecStart=/usr/local/bin/lg-agent
+Restart=always
+RestartSec=5
+DynamicUser=yes
+# ping/mtr/traceroute need raw sockets; nothing else is granted
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
+SystemCallArchitectures=native
+MemoryMax=128M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable --now lg-agent >/dev/null 2>&1
+systemctl restart lg-agent
+sleep 2
+if systemctl is-active --quiet lg-agent; then
+  say "lg-agent is running — check $HUB"
+else
+  journalctl -u lg-agent -n 20 --no-pager || true
+  die "lg-agent failed to start"
+fi

@@ -1,0 +1,34 @@
+[Unit]
+Description=netkitty lg-hub (lg.netkitty.dev)
+Documentation=https://github.com/PalMeany/netkitty-lg
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# ADMIN_TOKEN=..., optional LG_* overrides; chmod 600
+EnvironmentFile=/etc/lg-hub.env
+ExecStart=/opt/lg-hub/lg-hub -listen 127.0.0.1:8088 -db /var/lib/lg-hub/lg-hub.db \
+  -public-url https://lg.netkitty.dev -trust-proxy -dl-dir /opt/lg-hub/dl
+Restart=always
+RestartSec=3
+DynamicUser=yes
+StateDirectory=lg-hub
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

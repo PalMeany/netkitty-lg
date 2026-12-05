@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>lg.netkitty.dev — Looking Glass и мониторинг VPS</title>
+<meta name="description" content="Разрушители хостов: Looking Glass (ping, MTR, traceroute, BGP) с тестируемых VPS, живое состояние серверов и отчёты hostwatch о миграциях и подозрительной активности.">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+<header class="top">
+  <h1><span>lg</span><i>.</i>netkitty<i>.</i>dev</h1>
+  <p class="lead">Разрушители хостов: Looking Glass с тестируемых VPS, живое состояние железа и отчёты <a href="https://github.com/PalMeany/hostwatch">hostwatch</a> — паузы VM, миграции, смена железа, steal и дрейф производительности. Код открыт, данные шлют сами серверы.</p>
+</header>
+
+<section aria-labelledby="h-nodes">
+  <h2 id="h-nodes">Серверы</h2>
+  <div id="nodes" class="nodes" role="group" aria-label="Выбор сервера">
+    <p class="muted mono">загрузка…</p>
+  </div>
+</section>
+
+<div id="node-view" hidden>
+<section aria-labelledby="h-state">
+  <h2 id="h-state">Состояние сервера <span class="live" id="live-badge">live</span></h2>
+  <div class="state">
+    <div class="card passport">
+      <div class="card-h"><b id="p-title">—</b><span id="p-sub" class="muted"></span></div>
+      <dl id="passport"></dl>
+    </div>
+    <div class="gauges" id="gauges">
+      <div class="card gauge" data-k="cpu">
+        <div class="g-h"><span>CPU</span><b data-v="cpu">—</b></div>
+        <div class="g-sub" data-v="cpu-sub">user — · sys — · iowait —</div>
+        <div class="g-steal">Steal <b data-v="steal">—</b></div>
+        <svg class="spark" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true" data-s="cpu"></svg>
+        <div class="g-legend"><span class="lg-a">CPU</span><span class="lg-bad">Steal</span></div>
+      </div>
+      <div class="card gauge" data-k="ram">
+        <div class="g-h"><span>RAM</span><b data-v="ram">—</b></div>
+        <div class="g-sub" data-v="ram-sub">—</div>
+        <div class="g-steal">Swap <b data-v="swap">—</b></div>
+        <svg class="spark" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true" data-s="ram"></svg>
+        <div class="g-legend"><span class="lg-a">used %</span></div>
+      </div>
+      <div class="card gauge" data-k="load">
+        <div class="g-h"><span>Load Average</span><b data-v="load">—</b></div>
+        <div class="g-sub" data-v="load-sub">—</div>
+        <div class="g-steal">Диск <b data-v="disk">—</b></div>
+        <svg class="spark" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true" data-s="load"></svg>
+        <div class="g-legend"><span class="lg-a">1 мин</span></div>
+      </div>
+      <div class="card gauge" data-k="net">
+        <div class="g-h"><span>Сеть</span><b data-v="net">—</b></div>
+        <div class="g-sub" data-v="net-sub">RX — · TX —</div>
+        <div class="g-steal">Аптайм <b data-v="uptime">—</b></div>
+        <svg class="spark" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true" data-s="net"></svg>
+        <div class="g-legend"><span class="lg-a">RX</span><span class="lg-b">TX</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="hint mono" id="state-hint"></p>
+</section>
+
+<section aria-labelledby="h-lg">
+  <h2 id="h-lg">Looking Glass</h2>
+  <form id="lg-form" class="card lg" autocomplete="off">
+    <fieldset class="seg" id="lg-tools">
+      <legend class="sr">Инструмент</legend>
+      <label><input type="radio" name="tool" value="ping" checked><span>Ping</span></label>
+      <label><input type="radio" name="tool" value="mtr"><span>MTR</span></label>
+      <label><input type="radio" name="tool" value="traceroute"><span>Traceroute</span></label>
+      <label><input type="radio" name="tool" value="bgp"><span>BGP / ASN</span></label>
+    </fieldset>
+    <div class="lg-row">
+      <label class="sr" for="lg-target">Цель</label>
+      <input id="lg-target" name="target" class="mono" placeholder="IPv4, IPv6 или домен" spellcheck="false" autocapitalize="off" maxlength="253" required>
+      <label class="sr" for="lg-family">Протокол</label>
+      <select id="lg-family" name="family" class="mono">
+        <option value="0">авто</option>
+        <option value="4">IPv4</option>
+        <option value="6">IPv6</option>
+      </select>
+      <button type="submit" id="lg-run" class="btn-acc">Запустить</button>
+    </div>
+    <div class="chips" id="lg-chips">
+      <button type="button" data-t="1.1.1.1">1.1.1.1</button>
+      <button type="button" data-t="8.8.8.8">8.8.8.8</button>
+      <button type="button" data-t="2606:4700:4700::1111">2606:4700:4700::1111</button>
+      <button type="button" data-t="ya.ru">ya.ru</button>
+      <button type="button" data-t="AS13335" data-tool="bgp">AS13335</button>
+      <button type="button" data-t="@me">Мой IP</button>
+    </div>
+    <div class="term-wrap">
+      <div class="term-h">
+        <span id="term-title" class="mono muted">готов</span>
+        <span class="copy">
+          <button type="button" class="btn-sm" id="term-copy" aria-label="Скопировать вывод">copy</button>
+          <span class="tip" role="status"></span>
+        </span>
+      </div>
+      <pre id="term" class="term" tabindex="0" aria-live="off"><i>Выберите инструмент и цель. Команда выполняется на выбранном VPS, вывод идёт построчно.</i></pre>
+    </div>
+  </form>
+</section>
+
+<section aria-labelledby="h-rep">
+  <h2 id="h-rep">Репорты мониторинга <span class="muted">hostwatch</span></h2>
+  <div class="rep-bar">
+    <fieldset class="seg seg-sm" id="rep-filter">
+      <legend class="sr">Уровень</legend>
+      <label><input type="radio" name="sev" value="" checked><span>Все</span></label>
+      <label><input type="radio" name="sev" value="critical"><span>CRITICAL</span></label>
+      <label><input type="radio" name="sev" value="warn"><span>WARN</span></label>
+      <label><input type="radio" name="sev" value="info"><span>INFO</span></label>
+    </fieldset>
+    <span id="hw-status" class="mono muted"></span>
+  </div>
+  <div id="events" class="events"></div>
+</section>
+</div>
+
+<footer>
+  <a href="https://github.com/PalMeany/hostwatch">hostwatch — исходный код</a>
+  <a href="https://github.com/PalMeany/netkitty-lg">netkitty-lg</a>
+  <a href="https://github.com/PalMeany/tested-cli">tested-cli</a>
+  <a href="https://tested.netkitty.dev">tested</a>
+  <a href="https://traced.netkitty.dev">traced</a>
+  <span>netkitty</span>
+</footer>
+</main>
+</body>
+</html>
