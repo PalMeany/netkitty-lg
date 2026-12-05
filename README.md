@@ -1,6 +1,6 @@
 # netkitty-lg — lg.netkitty.dev
 
-Looking Glass + живое состояние тестируемых VPS + отчёты [hostwatch](https://github.com/PalMeany/hostwatch) для рубрики «Разрушители хостов».
+Looking Glass + живое состояние тестируемых VPS + отчёты [hostwatch](https://github.com/PalMeany/hostwatch).
 
 - **Looking Glass**: `ping`, `MTR` (или `traceroute`/`tracepath`, если mtr нет), `Traceroute` — выполняются на выбранном VPS, вывод стримится в браузер построчно (SSE). `BGP / ASN` — на хабе через RIPEstat (префикс, origin AS, RPKI, whois, анонсы и апстримы ASN), на VPS ничего не нужно.
 - **Состояние сервера (Live)**: паспорт железа (CPU, ядра, RAM, диск, виртуализация, ОС, ядро, аптайм, **открытые публичные IPv4/IPv6 с кнопкой копирования**), метрики раз в 3 с: CPU total/user/sys/iowait/**steal**, RAM/кэш/swap, Load Average, диск, сеть RX/TX, sparkline-графики за 30 минут.
