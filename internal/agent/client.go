@@ -35,6 +35,7 @@ type Config struct {
 	PublicIPv4     string // override autodetect
 	PublicIPv6     string
 	DisableIPProbe bool
+	Public         *PublicServer // optional direct HTTP(S) test page & download server
 }
 
 // Run connects forever, reconnecting with exponential backoff + jitter.
@@ -50,6 +51,13 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()
+	}
+	if cfg.Public != nil {
+		go func() {
+			if err := cfg.Public.Run(ctx); err != nil && ctx.Err() == nil {
+				cfg.Log.Error("public server stopped", "err", err)
+			}
+		}()
 	}
 	backoff := time.Second
 	for {
@@ -150,6 +158,13 @@ func session(ctx context.Context, cfg Config) error {
 		}
 		if specs.IPv6 == "" {
 			specs.IPv6 = localPublicIP(true)
+		}
+	}
+	if cfg.Public != nil {
+		cfg.Public.SetSpecs(specs)
+		if u := cfg.Public.PublicURL(specs.IPv4, specs.IPv6); u != "" {
+			specs.PublicURL = u
+			specs.TestFiles = DefaultTestFiles
 		}
 	}
 	send(proto.Envelope{Type: proto.TypeHello, Version: cfg.Version, Specs: specs})

@@ -34,6 +34,8 @@ type publicNode struct {
 	LastSeen       int64           `json:"last_seen,omitempty"`
 	IPv4           string          `json:"ipv4,omitempty"`
 	IPv6           string          `json:"ipv6,omitempty"`
+	PublicURL      string          `json:"public_url,omitempty"`
+	TestFiles      []string        `json:"test_files,omitempty"`
 	Specs          *proto.Specs    `json:"specs,omitempty"`
 	Metrics        *proto.Metrics  `json:"metrics,omitempty"`
 	Events         map[string]int  `json:"events"` // last 30 days, by severity
@@ -56,6 +58,8 @@ func (s *Server) publicView(ctx context.Context, n *store.Node) publicNode {
 		if p.IPv6 == "" {
 			p.IPv6 = p.Specs.IPv6
 		}
+		p.PublicURL = p.Specs.PublicURL
+		p.TestFiles = p.Specs.TestFiles
 	}
 	if a := s.agent(n.ID); a != nil {
 		p.AgentConnected, p.AgentVersion = true, a.version

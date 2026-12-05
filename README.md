@@ -3,6 +3,7 @@
 Looking Glass + живое состояние тестируемых VPS + отчёты [hostwatch](https://github.com/PalMeany/hostwatch).
 
 - **Looking Glass**: `ping`, `MTR` (или `traceroute`/`tracepath`, если mtr нет), `Traceroute` — выполняются на выбранном VPS, вывод стримится в браузер построчно (SSE). `BGP / ASN` — на хабе через RIPEstat (префикс, origin AS, RPKI, whois, анонсы и апстримы ASN), на VPS ничего не нужно.
+- **Прямая загрузка и тест веб-страницы (опционально)**: `lg-agent` может слушать `:80/:443` с автоматическим Let's Encrypt на поддомене (например `alterra.lg.netkitty.dev`), отдавать страницу-заглушку с 15-секундной анимацией и редиректом на `lg.netkitty.dev`, а также потоковые тестовые файлы `10M / 100M / 1G` на лету без записи на диск (`/dl/10M`, `/dl/100M`, `/dl/1G`).
 - **Состояние сервера (Live)**: паспорт железа (CPU, ядра, RAM, диск, виртуализация, ОС, ядро, аптайм, **открытые публичные IPv4/IPv6 с кнопкой копирования**), метрики раз в 3 с: CPU total/user/sys/iowait/**steal**, RAM/кэш/swap, Load Average, диск, сеть RX/TX, sparkline-графики за 30 минут.
 - **Репорты hostwatch**: паузы VM / live-миграции, скачки часов, steal/iowait, смена CPU/железа, смена DMI/PCI/MAC, неожиданные ребуты, сеть, дрейф производительности. Фильтр по уровню, разворачиваемые детали «было → стало».
 
@@ -63,7 +64,8 @@ curl -s -H "Authorization: Bearer $ADMIN" -X POST https://lg.netkitty.dev/api/ad
 
 ```sh
 # lg-agent (Looking Glass + live-метрики): ставит бинарник с проверкой SHA256, mtr/traceroute и systemd-сервис
-curl -fsSL https://lg.netkitty.dev/install-agent.sh | sudo sh -s -- --hub https://lg.netkitty.dev --token nk_...
+# опционально --public-host alterra.lg.netkitty.dev включает HTTPS (:443, авто-LE) со страницей-заглушкой и загрузкой 10M/100M/1G
+curl -fsSL https://lg.netkitty.dev/install-agent.sh | sudo sh -s -- --hub https://lg.netkitty.dev --token nk_... [--public-host alterra.lg.netkitty.dev]
 # hostwatch (детектор миграций), код ставится из публичного репозитория
 curl -fsSL https://raw.githubusercontent.com/PalMeany/hostwatch/main/install.sh | sudo sh -s -- \
   --non-interactive --hub https://lg.netkitty.dev --node-id aeza-fra --node-token nk_... [--tg-token ... --tg-chat ...]

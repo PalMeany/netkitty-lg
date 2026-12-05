@@ -5,6 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
+	"net/url"
+	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -165,6 +168,8 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+var reTestFile = regexp.MustCompile(`^[1-9][0-9]{0,3}[MG]$`)
+
 func sanitizeSpecs(sp *proto.Specs) {
 	for _, p := range []*string{&sp.CPUModel, &sp.Virt, &sp.OS, &sp.Kernel, &sp.Arch, &sp.Hostname, &sp.IPv4, &sp.IPv6} {
 		*p = clean(*p, 128)
@@ -176,5 +181,30 @@ func sanitizeSpecs(sp *proto.Specs) {
 		} else {
 			*p = a.Unmap().String()
 		}
+	}
+	// Validate optional direct test/download URL (http or https only).
+	sp.PublicURL = strings.TrimRight(clean(strings.TrimSpace(sp.PublicURL), 256), "/")
+	if sp.PublicURL != "" {
+		u, err := url.Parse(sp.PublicURL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+			sp.PublicURL = ""
+		} else {
+			sp.PublicURL = u.Scheme + "://" + u.Host
+		}
+	}
+	if len(sp.TestFiles) > 0 {
+		out := make([]string, 0, min(len(sp.TestFiles), 8))
+		seen := map[string]bool{}
+		for _, f := range sp.TestFiles {
+			f = strings.ToUpper(strings.TrimSpace(f))
+			if reTestFile.MatchString(f) && !seen[f] {
+				seen[f] = true
+				out = append(out, f)
+				if len(out) == 8 {
+					break
+				}
+			}
+		}
+		sp.TestFiles = out
 	}
 }

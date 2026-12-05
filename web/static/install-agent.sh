@@ -1,18 +1,26 @@
 #!/bin/sh
 # lg-agent installer for lg.netkitty.dev (netkitty-lg).
-#   curl -fsSL https://lg.netkitty.dev/install-agent.sh | sudo sh -s -- --hub https://lg.netkitty.dev --token nk_xxx
-# Options: --hub URL  --token TOKEN  --no-deps (don't apt/dnf install mtr/traceroute)  --uninstall
+#   curl -fsSL https://lg.netkitty.dev/install-agent.sh | sudo sh -s -- --hub https://lg.netkitty.dev --token nk_xxx [--public-host alterra.lg.netkitty.dev]
+# Options: --hub URL  --token TOKEN  --public-host DOMAIN  --http-addr ADDR  --https-addr ADDR  --redirect-url URL  --no-deps  --uninstall
 # Source: https://github.com/PalMeany/netkitty-lg
 set -eu
 
 HUB="https://lg.netkitty.dev"
 TOKEN=""
+PUBLIC_HOST=""
+HTTP_ADDR=""
+HTTPS_ADDR=""
+REDIRECT_URL=""
 DEPS=1
 UNINSTALL=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --hub) HUB="$2"; shift 2 ;;
     --token) TOKEN="$2"; shift 2 ;;
+    --public-host) PUBLIC_HOST="$2"; shift 2 ;;
+    --http-addr) HTTP_ADDR="$2"; shift 2 ;;
+    --https-addr) HTTPS_ADDR="$2"; shift 2 ;;
+    --redirect-url) REDIRECT_URL="$2"; shift 2 ;;
     --no-deps) DEPS=0; shift ;;
     --uninstall) UNINSTALL=1; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
@@ -69,6 +77,11 @@ umask 077
 cat > /etc/lg-agent.env <<CFG
 LG_HUB=$HUB
 LG_TOKEN=$TOKEN
+LG_PUBLIC_HOST=$PUBLIC_HOST
+LG_HTTP_ADDR=$HTTP_ADDR
+LG_HTTPS_ADDR=$HTTPS_ADDR
+LG_REDIRECT_URL=$REDIRECT_URL
+LG_CERT_CACHE=/var/lib/lg-agent/certs
 CFG
 chmod 600 /etc/lg-agent.env
 
@@ -85,9 +98,10 @@ ExecStart=/usr/local/bin/lg-agent
 Restart=always
 RestartSec=5
 DynamicUser=yes
-# ping/mtr/traceroute need raw sockets; nothing else is granted
-AmbientCapabilities=CAP_NET_RAW
-CapabilityBoundingSet=CAP_NET_RAW
+StateDirectory=lg-agent
+# ping/mtr/traceroute need raw sockets; optional :80/:443 test page needs bind
+AmbientCapabilities=CAP_NET_RAW CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_BIND_SERVICE
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

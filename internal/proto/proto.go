@@ -49,10 +49,12 @@ type Specs struct {
 	Kernel    string `json:"kernel,omitempty"`
 	Arch      string `json:"arch,omitempty"`
 	Hostname  string `json:"hostname,omitempty"`
-	IPv4      string `json:"ipv4,omitempty"` // public address, shown openly on the site
-	IPv6      string `json:"ipv6,omitempty"`
-	HasMTR    bool   `json:"has_mtr"`
-	HasTrace  bool   `json:"has_traceroute"`
+	IPv4      string   `json:"ipv4,omitempty"` // public address, shown openly on the site
+	IPv6      string   `json:"ipv6,omitempty"`
+	HasMTR    bool     `json:"has_mtr"`
+	HasTrace  bool     `json:"has_traceroute"`
+	PublicURL string   `json:"public_url,omitempty"` // direct test page / download base URL on the VPS
+	TestFiles []string `json:"test_files,omitempty"` // available download sizes, e.g. ["10M","100M","1G"]
 }
 
 // Metrics is a flat snapshot. Pointers are used so that "absent" differs

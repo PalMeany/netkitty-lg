@@ -202,8 +202,29 @@ function renderState() {
     ['Аптайм', fmtUptime(m.uptime)],
   ];
   const dl = $('#passport');
+  const pubRows = [];
+  if (n.public_url) {
+    const hostLabel = n.public_url.replace(/^https?:\/\//, '');
+    pubRows.push(
+      el('dt', { text: 'Веб-тест' }),
+      el('dd', { class: 'mono' },
+        el('a', { href: n.public_url, target: '_blank', rel: 'noopener noreferrer', text: hostLabel + ' ↗' }))
+    );
+    const files = (n.test_files && n.test_files.length) ? n.test_files : ['10M', '100M', '1G'];
+    const curlFile = files.includes('100M') ? '100M' : files[0];
+    const curlCmd = `curl -o /dev/null ${n.public_url}/dl/${curlFile}`;
+    pubRows.push(
+      el('dt', { text: 'Загрузка' }),
+      el('dd', { class: 'dl-dd' },
+        ...files.map((sz) => el('a', { class: 'dl-pill', href: `${n.public_url}/dl/${encodeURIComponent(sz)}`, download: '', text: sz })),
+        el('span', { class: 'copy' },
+          el('button', { type: 'button', class: 'btn-sm', 'data-copy-text': curlCmd, 'aria-label': 'Скопировать curl для теста скорости', text: 'curl' }),
+          el('span', { class: 'tip', role: 'status' })))
+    );
+  }
   dl.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]),
     ...ipRow('IPv4', n.ipv4), ...ipRow('IPv6', n.ipv6),
+    ...pubRows,
     el('dt', { text: 'Агент' }), el('dd', { class: n.agent_connected ? '' : 'muted',
       text: n.agent_connected ? `lg-agent ${n.agent_version || ''}`.trim() + ' · в сети' : 'не подключён · ' + ago(n.last_seen) }),
     el('dt', { text: 'hostwatch' }), el('dd', { class: n.hostwatch ? '' : 'muted',
@@ -307,8 +328,9 @@ async function copyText(btn, text) {
   } catch { report(btn, false); }
 }
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-copy]');
+  const b = e.target.closest('button[data-copy], button[data-copy-text]');
   if (!b) return;
+  if (b.dataset.copyText) { copyText(b, b.dataset.copyText); return; }
   const t = document.getElementById(b.dataset.copy);
   if (t) copyText(b, t.innerText.trim());
 });

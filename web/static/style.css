@@ -56,6 +56,9 @@ dt{font:12.5px var(--mono);color:var(--dim);padding-top:1px}
 dd{margin:0;min-width:0;color:var(--fg);overflow-wrap:anywhere}
 dd.ip{display:flex;align-items:center;gap:8px;font-family:var(--mono)}
 dd.ip code{color:var(--acc);font-size:13px;overflow-wrap:anywhere}
+dd.dl-dd{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dl-pill{font:12px var(--mono);color:var(--acc);background:var(--bg);border:1px solid var(--line2);border-radius:5px;padding:2px 8px;line-height:1.5;text-decoration:none}
+.dl-pill:hover{border-color:var(--acc);color:var(--cream)}
 .gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .gauge{padding:12px 14px 10px;display:grid;gap:3px;min-width:0}
 .g-h{display:flex;justify-content:space-between;align-items:baseline;font:12px var(--mono);color:var(--mut);letter-spacing:.5px}
