@@ -40,15 +40,15 @@ type Envelope struct {
 
 // Specs is the static "hardware passport" of a node.
 type Specs struct {
-	CPUModel  string `json:"cpu_model,omitempty"`
-	CPUCores  int    `json:"cpu_cores,omitempty"`
-	Virt      string `json:"virt,omitempty"`
-	MemTotal  uint64 `json:"mem_total,omitempty"`
-	DiskTotal uint64 `json:"disk_total,omitempty"`
-	OS        string `json:"os,omitempty"`
-	Kernel    string `json:"kernel,omitempty"`
-	Arch      string `json:"arch,omitempty"`
-	Hostname  string `json:"hostname,omitempty"`
+	CPUModel  string   `json:"cpu_model,omitempty"`
+	CPUCores  int      `json:"cpu_cores,omitempty"`
+	Virt      string   `json:"virt,omitempty"`
+	MemTotal  uint64   `json:"mem_total,omitempty"`
+	DiskTotal uint64   `json:"disk_total,omitempty"`
+	OS        string   `json:"os,omitempty"`
+	Kernel    string   `json:"kernel,omitempty"`
+	Arch      string   `json:"arch,omitempty"`
+	Hostname  string   `json:"hostname,omitempty"`
 	IPv4      string   `json:"ipv4,omitempty"` // public address, shown openly on the site
 	IPv6      string   `json:"ipv6,omitempty"`
 	HasMTR    bool     `json:"has_mtr"`

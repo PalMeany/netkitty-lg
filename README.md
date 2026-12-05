@@ -5,6 +5,7 @@ Looking Glass + живое состояние тестируемых VPS + от�
 - **Looking Glass**: `ping`, `MTR` (или `traceroute`/`tracepath`, если mtr нет), `Traceroute` — выполняются на выбранном VPS, вывод стримится в браузер построчно (SSE). `BGP / ASN` — на хабе через RIPEstat (префикс, origin AS, RPKI, whois, анонсы и апстримы ASN), на VPS ничего не нужно.
 - **Прямая загрузка и тест веб-страницы (опционально)**: `lg-agent` может слушать `:80/:443` с автоматическим Let's Encrypt на поддомене (например `alterra.lg.netkitty.dev`), отдавать страницу-заглушку с 15-секундной анимацией и редиректом на `lg.netkitty.dev`, а также потоковые тестовые файлы `10M / 100M / 1G` на лету без записи на диск (`/dl/10M`, `/dl/100M`, `/dl/1G`).
 - **Состояние сервера (Live)**: паспорт железа (CPU, ядра, RAM, диск, виртуализация, ОС, ядро, аптайм, **открытые публичные IPv4/IPv6 с кнопкой копирования**), метрики раз в 3 с: CPU total/user/sys/iowait/**steal**, RAM/кэш/swap, Load Average, диск, сеть RX/TX, sparkline-графики за 30 минут.
+- **Результаты теста [tested-cli](https://github.com/PalMeany/tested-cli)**: на странице сервера — итоговая оценка и вердикт, оценки по областям с причинами, система, CPU (single/multi, steal/оверселл, sustained), диск (4K/seq, латентность), сеть (RTT до зеркал, скорость, bufferbloat), IP (ASN/гео, сервисы, DNSBL, DTIH, DPI) и long-прогон; переключатель прогонов (до 20 последних на сервер) и скачивание raw JSON. В списке серверов — бейдж с оценкой.
 - **Репорты hostwatch**: паузы VM / live-миграции, скачки часов, steal/iowait, смена CPU/железа, смена DMI/PCI/MAC, неожиданные ребуты, сеть, дрейф производительности. Фильтр по уровню, разворачиваемые детали «было → стало».
 
 ```
@@ -81,17 +82,41 @@ curl -fsSL https://raw.githubusercontent.com/PalMeany/hostwatch/main/install.sh 
 | DELETE | `/api/admin/nodes/{id}` | удалить узел с метриками и событиями |
 | POST | `/api/admin/nodes/{id}/token` | перевыпустить токен (старый сразу перестаёт работать, сессия агента рвётся) |
 | GET | `/api/admin/nodes/{id}/install` | команды установки с плейсхолдером `<TOKEN>` |
+| POST | `/api/admin/nodes/{id}/tested` | загрузить JSON-отчёт tested-cli вручную |
+
+## Результаты tested-cli
+
+`lg-agent` сам следит за файлом **`/var/lib/lg-agent/tested.json`** (флаг `--tested-path` / `LG_TESTED_PATH`; можно указать каталог — тогда берутся все `*.json` в нём; `off` — выключить). Достаточно запустить тест на VPS с записью JSON туда:
+
+```sh
+curl -sL tested.netkitty.dev | sudo sh -s -- --json /var/lib/lg-agent/tested.json          # quick, ~30 с
+curl -sL full.tested.netkitty.dev | sudo sh -s -- --json /var/lib/lg-agent/tested.json     # --full, 3–5 мин
+curl -sL long.tested.netkitty.dev | sudo sh -s -- --duration 2h --json /var/lib/lg-agent/tested.json
+```
+
+Агент опрашивает файл раз в 2,5 с; после изменения ждёт 1,5 с, пока размер и mtime перестанут меняться (не читает недописанный файл), проверяет, что это отчёт tested-cli (`tool=tested`, `schema_version`, `profile`, `finished_at`, `verdict`), и отправляет его `POST /api/node/tested` с токеном узла. sha256 уже принятых отчётов хранится в `/var/lib/lg-agent/.tested-sent`, повторно тот же файл не уходит; при сетевой ошибке или 5xx — повтор с бэкоффом 5 с → 5 мин до успеха. Отчёты `--long` больше 4 МБ агент ужимает, выбрасывая посекундные массивы сэмплов (сводки, интервалы и события остаются). Хаб тоже дедуплицирует по `(узел, sha256)` и хранит 20 последних отчётов на узел.
+
+Ручная загрузка (например, отчёт снят до установки агента):
+
+```sh
+curl -s -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
+  --data-binary @tested.json https://lg.netkitty.dev/api/admin/nodes/aeza-fra/tested
+# или токеном узла: -H "Authorization: Bearer nk_..." … https://lg.netkitty.dev/api/node/tested
+```
+
+Ответ: `{"id":"tr_…","duplicate":false,"score":4.25,"grade":"B","mode":"quick"}`; `score` — среднее оценок областей по шкале tested (A+=6 … F=1).
 
 Удалить агент с VPS: `curl -fsSL https://lg.netkitty.dev/install-agent.sh | sudo sh -s -- --uninstall`.
 
 ## API
 
-Публичное (без авторизации): `GET /api/nodes`, `GET /api/nodes/{id}/metrics?minutes=30`, `GET /api/nodes/{id}/events?severity=&limit=`, `GET /api/lg?node=&tool=ping|mtr|traceroute|bgp&target=&family=0|4|6` (SSE: `start`, `line`, `done{exit,error}`), `GET /api/myip`, `GET /api/health`.
+Публичное (без авторизации): `GET /api/nodes` (у протестированных узлов поле `tested{id,mode,score,grade,verdict,finished_at,received_at,count}`), `GET /api/nodes/{id}`, `GET /api/nodes/{id}/tested[?id=tr_…]` (`{id, latest: <отчёт tested целиком>, reports: [{id,mode,score,grade,verdict,finished_at,received_at}]}`), `GET /api/nodes/{id}/tested/{rid}/raw` (скачать JSON), `GET /api/nodes/{id}/metrics?minutes=30`, `GET /api/nodes/{id}/events?severity=&limit=`, `GET /api/lg?node=&tool=ping|mtr|traceroute|bgp&target=&family=0|4|6` (SSE: `start`, `line`, `done{exit,error}`), `GET /api/myip`, `GET /api/health`.
 
 Для узлов (`Authorization: Bearer <node token>`, токен должен принадлежать именно `{id}`):
 
 - `GET /api/agent/ws` — WebSocket агента. JSON-конверты `proto.Envelope`: агент → `hello{specs}`, `metrics`, `out{task,line}`, `done{task,exit,error}`; хаб → `run{task,tool,target,family}`, `cancel{task}`.
 - `POST /api/nodes/{id}/events` — `{"events":[...]}` (до 100) или один объект. Событие: `id` (`[A-Za-z0-9._:-]{1,64}`), `ts` (RFC3339 или unix-секунды), `severity` (`info|warn|critical`), `type` (`[a-z0-9_]{1,48}`), `title`, `details`, `raw` (объекты ≤16 КБ), `host`. Ответ `{"accepted":N,"duplicates":M,"rejected":[...]}`; повтор того же `id` — не ошибка, а `duplicates` (безопасно для доотправки из spool). 5xx → клиент должен повторить.
+- `POST /api/node/tested` — сырой JSON отчёта `tested --json` (до 4 МБ), узел определяется по токену; повтор того же файла → `duplicate:true`. То же для админа: `POST /api/admin/nodes/{id}/tested` с `ADMIN_TOKEN`.
 - `POST /api/nodes/{id}/metrics` — плоский объект метрик (`cpu_pct, cpu_steal, mem_used, load1, net_rx_bps, …`), используется hostwatch, если агента нет.
 
 ## Безопасность
@@ -107,9 +132,10 @@ curl -fsSL https://raw.githubusercontent.com/PalMeany/hostwatch/main/install.sh 
 ```
 cmd/lg-hub, cmd/lg-agent     точки входа
 internal/hub                 HTTP API, WebSocket агентов, SSE Looking Glass, BGP (RIPEstat), админка, rate-limit
-internal/agent               сбор метрик из /proc, запуск ping/mtr/traceroute, клиент WebSocket
+internal/agent               сбор метрик из /proc, запуск ping/mtr/traceroute, клиент WebSocket, автоотправка tested.json
 internal/target              валидация целей и запрет приватных сетей
-internal/store               SQLite (узлы, метрики с ретеншном 48 ч, события — навсегда)
+internal/store               SQLite (узлы, метрики с ретеншном 48 ч, события — навсегда, 20 последних отчётов tested на узел)
+internal/tested              проверка JSON-отчётов tested-cli, ужатие больших long-отчётов
 internal/proto               формат сообщений агент↔хаб
 web/static                   UI (vanilla JS, без сборки), install-agent.sh
 deploy/                      nginx, systemd, пример env

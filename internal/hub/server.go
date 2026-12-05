@@ -101,7 +101,10 @@ func (s *Server) Handler() http.Handler {
 	// public
 	mux.HandleFunc("GET /api/nodes", s.handleNodes)
 	mux.HandleFunc("GET /api/nodes/{id}/metrics", s.handleMetricsHistory)
+	mux.HandleFunc("GET /api/nodes/{id}", s.handleNode)
 	mux.HandleFunc("GET /api/nodes/{id}/events", s.handleEventsList)
+	mux.HandleFunc("GET /api/nodes/{id}/tested", s.handleTestedGet)
+	mux.HandleFunc("GET /api/nodes/{id}/tested/{rid}/raw", s.handleTestedRaw)
 	mux.HandleFunc("GET /api/lg", s.handleLG)
 	mux.HandleFunc("GET /api/myip", s.handleMyIP)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
@@ -111,6 +114,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/agent/ws", s.handleAgentWS)
 	mux.HandleFunc("POST /api/nodes/{id}/events", s.handleEventsIngest)
 	mux.HandleFunc("POST /api/nodes/{id}/metrics", s.handleMetricsIngest)
+	mux.HandleFunc("POST /api/node/tested", s.handleTestedIngest)
 	// admin
 	mux.HandleFunc("GET /api/admin/nodes", s.admin(s.handleAdminList))
 	mux.HandleFunc("POST /api/admin/nodes", s.admin(s.handleAdminCreate))
@@ -118,6 +122,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/admin/nodes/{id}", s.admin(s.handleAdminDelete))
 	mux.HandleFunc("POST /api/admin/nodes/{id}/token", s.admin(s.handleAdminToken))
 	mux.HandleFunc("GET /api/admin/nodes/{id}/install", s.admin(s.handleAdminInstall))
+	mux.HandleFunc("POST /api/admin/nodes/{id}/tested", s.admin(s.handleAdminTested))
 	// downloads for install-agent.sh
 	mux.HandleFunc("GET /dl/{file}", s.handleDL)
 	// hostwatch lives in its own repo; the short URL just points there so the

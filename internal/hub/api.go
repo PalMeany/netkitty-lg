@@ -20,26 +20,27 @@ import (
 // ---- public read API ----
 
 type publicNode struct {
-	ID             string          `json:"id"`
-	Name           string          `json:"name"`
-	Provider       string          `json:"provider"`
-	Location       string          `json:"location"`
-	Tariff         string          `json:"tariff,omitempty"`
-	Note           string          `json:"note,omitempty"`
-	Online         bool            `json:"online"`
-	AgentConnected bool            `json:"agent_connected"`
-	AgentVersion   string          `json:"agent_version,omitempty"`
-	Hostwatch      bool            `json:"hostwatch"` // hostwatch reported within the last 15 min
-	HWSeen         int64           `json:"hw_seen,omitempty"`
-	LastSeen       int64           `json:"last_seen,omitempty"`
-	IPv4           string          `json:"ipv4,omitempty"`
-	IPv6           string          `json:"ipv6,omitempty"`
-	PublicURL      string          `json:"public_url,omitempty"`
-	TestFiles      []string        `json:"test_files,omitempty"`
-	Specs          *proto.Specs    `json:"specs,omitempty"`
-	Metrics        *proto.Metrics  `json:"metrics,omitempty"`
-	Events         map[string]int  `json:"events"` // last 30 days, by severity
-	Tools          map[string]bool `json:"tools"`
+	ID             string             `json:"id"`
+	Name           string             `json:"name"`
+	Provider       string             `json:"provider"`
+	Location       string             `json:"location"`
+	Tariff         string             `json:"tariff,omitempty"`
+	Note           string             `json:"note,omitempty"`
+	Online         bool               `json:"online"`
+	AgentConnected bool               `json:"agent_connected"`
+	AgentVersion   string             `json:"agent_version,omitempty"`
+	Hostwatch      bool               `json:"hostwatch"` // hostwatch reported within the last 15 min
+	HWSeen         int64              `json:"hw_seen,omitempty"`
+	LastSeen       int64              `json:"last_seen,omitempty"`
+	IPv4           string             `json:"ipv4,omitempty"`
+	IPv6           string             `json:"ipv6,omitempty"`
+	PublicURL      string             `json:"public_url,omitempty"`
+	TestFiles      []string           `json:"test_files,omitempty"`
+	Specs          *proto.Specs       `json:"specs,omitempty"`
+	Metrics        *proto.Metrics     `json:"metrics,omitempty"`
+	Events         map[string]int     `json:"events"` // last 30 days, by severity
+	Tools          map[string]bool    `json:"tools"`
+	Tested         *store.TestSummary `json:"tested,omitempty"` // newest tested-cli report, if any
 }
 
 const eventWindow = 30 * 24 * time.Hour
@@ -87,17 +88,37 @@ func (s *Server) publicView(ctx context.Context, n *store.Node) publicNode {
 	return p
 }
 
+// publicViews renders nodes for the API with their tested-cli summaries.
+func (s *Server) publicViews(ctx context.Context, nodes []*store.Node) []publicNode {
+	sums, err := s.st.TestSummaries(ctx)
+	if err != nil {
+		s.log.Error("test summaries", "err", err)
+	}
+	out := make([]publicNode, 0, len(nodes))
+	for _, n := range nodes {
+		p := s.publicView(ctx, n)
+		p.Tested = sums[n.ID]
+		out = append(out, p)
+	}
+	return out
+}
+
 func (s *Server) handleNodes(w http.ResponseWriter, r *http.Request) {
 	nodes, err := s.st.Nodes(r.Context())
 	if err != nil {
 		writeErr(w, 500, "db error")
 		return
 	}
-	out := make([]publicNode, 0, len(nodes))
-	for _, n := range nodes {
-		out = append(out, s.publicView(r.Context(), n))
+	writeJSON(w, 200, map[string]any{"nodes": s.publicViews(r.Context(), nodes), "now": time.Now().Unix()})
+}
+
+func (s *Server) handleNode(w http.ResponseWriter, r *http.Request) {
+	n, err := s.st.Node(r.Context(), r.PathValue("id"))
+	if err != nil {
+		writeErr(w, 404, "no such node")
+		return
 	}
-	writeJSON(w, 200, map[string]any{"nodes": out, "now": time.Now().Unix()})
+	writeJSON(w, 200, map[string]any{"node": s.publicViews(r.Context(), []*store.Node{n})[0], "now": time.Now().Unix()})
 }
 
 func (s *Server) handleMetricsHistory(w http.ResponseWriter, r *http.Request) {
@@ -399,11 +420,7 @@ func (s *Server) handleAdminList(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "db error")
 		return
 	}
-	out := make([]publicNode, 0, len(nodes))
-	for _, n := range nodes {
-		out = append(out, s.publicView(r.Context(), n))
-	}
-	writeJSON(w, 200, map[string]any{"nodes": out})
+	writeJSON(w, 200, map[string]any{"nodes": s.publicViews(r.Context(), nodes)})
 }
 
 func (s *Server) handleAdminCreate(w http.ResponseWriter, r *http.Request) {

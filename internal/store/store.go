@@ -96,6 +96,21 @@ CREATE TABLE IF NOT EXISTS events(
   PRIMARY KEY(node_id, id)
 );
 CREATE INDEX IF NOT EXISTS events_node_ts ON events(node_id, ts);
+CREATE TABLE IF NOT EXISTS test_reports(
+  id TEXT PRIMARY KEY,
+  node_id TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  mode TEXT,
+  score REAL,
+  grade TEXT,
+  verdict TEXT,
+  version TEXT,
+  finished_at INTEGER,
+  received_at INTEGER,
+  raw_json TEXT NOT NULL,
+  UNIQUE(node_id, sha256)
+);
+CREATE INDEX IF NOT EXISTS test_reports_node ON test_reports(node_id, finished_at);
 `
 
 // Open opens (and migrates) the database at path.
@@ -228,6 +243,9 @@ func (s *Store) DeleteNode(ctx context.Context, id string) error {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM events WHERE node_id=?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM test_reports WHERE node_id=?`, id); err != nil {
 		return err
 	}
 	return tx.Commit()

@@ -35,7 +35,8 @@ type Config struct {
 	PublicIPv4     string // override autodetect
 	PublicIPv6     string
 	DisableIPProbe bool
-	Public         *PublicServer // optional direct HTTP(S) test page & download server
+	Public         *PublicServer  // optional direct HTTP(S) test page & download server
+	Tested         *TestedWatcher // optional tested-cli report uploader
 }
 
 // Run connects forever, reconnecting with exponential backoff + jitter.
@@ -58,6 +59,9 @@ func Run(ctx context.Context, cfg Config) error {
 				cfg.Log.Error("public server stopped", "err", err)
 			}
 		}()
+	}
+	if cfg.Tested != nil {
+		go cfg.Tested.Run(ctx)
 	}
 	backoff := time.Second
 	for {
