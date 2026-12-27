@@ -144,4 +144,4 @@ web/static                   UI (vanilla JS, без сборки), install-agent
 deploy/                      nginx, systemd, пример env
 ```
 
-Лицензия: MIT с условием [Commons Clause](https://commonsclause.com/): можно свободно пользоваться, менять и распространять, продавать нельзя. Текст в [LICENSE](LICENSE).
+Лицензия: MIT, текст в [LICENSE](LICENSE).
